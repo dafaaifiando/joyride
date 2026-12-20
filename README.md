@@ -1,22 +1,27 @@
-# Joyride MultiTouch
+# Joyride MultiTouch V2
 
 Fork eksperimental [fundotinc/joyride](https://github.com/fundotinc/joyride) untuk ponsel ARM Android 13 atau lebih baru. Fork ini mempertahankan login ChatGPT dan jalur Skydive milik Joyride. Tidak memerlukan kunci API tambahan. Akses Skydive bergantung pada akun dan layanan OpenAI. Proyek pihak ketiga ini tidak berafiliasi dengan OpenAI.
 
+## Menggunakan V2
+
+V2 menghapus menu gestur mengambang. Setiap jari punya koordinat, lintasan, waktu mulai, dan durasi sendiri. Versi ini mendukung 2 sampai 5 kontak dalam satu gestur berdurasi paling lama 3 detik. Model merencanakan gerakan sebelum Android menjalankannya. Belum ada kendali adaptif per jari di tengah gerakan.
+
+1. Pasang APK uji V2 sebagai pembaruan V1. Masuk dengan ChatGPT dan aktifkan **Joyride MultiTouch Controls**. Beri izin aksesibilitas hanya pada build yang kamu percayai.
+2. Untuk suara, ketuk **Start**. Tunggu sampai Joyride siap mendengar. Untuk teks, ketuk **Tulis perintah** dan kirim tugas tanpa menyalakan mikrofon. Sesi Skydive membagikan layar dan instruksi kepada OpenAI. Sesi suara juga membagikan audio mikrofon.
+3. Sebutkan aplikasi dan hasil yang diinginkan. Contohnya, “Buka Maps dan perbesar bagian tengah peta dengan dua jari.” Untuk lima kontak, gunakan aplikasi penguji multi-touch terpisah yang mendukung lima titik, lalu minta, “Tahan satu titik di kiri, geser titik kedua ke atas, titik ketiga ke kanan, titik keempat membentuk huruf V, dan titik kelima ke bawah. Lakukan bersama selama dua detik.”
+4. Perhatikan penanda A sampai E dan hasil di aplikasi. Hentikan sesi melalui **Stop** atau notifikasi Joyride. Hindari layar sensitif dan jangan menyentuh layar bersamaan dengan gestur otomatis.
+
 ## Uji tanpa login
 
-1. Buka **Uji MultiTouch** dari layar pembuka atau dari menu **•••** di beranda saat sesi berhenti.
-2. Coba sentuhkan jari langsung di bidang biru. Untuk menjalankan gestur otomatis, aktifkan **Joyride MultiTouch Controls** di pengaturan aksesibilitas. Izinkan hanya jika kamu memercayai build ini.
-3. Pilih **2 jari** atau **5 jari**, lalu pilih salah satu gerakan. Pastikan seluruh bidang biru terlihat. Layar menampilkan jumlah ID sentuhan berbeda yang terdeteksi saat bergerak. Skala dan rotasi dihitung dari dua titik pertama. Pengujian lokal tidak membuka sesi Skydive, merekam layar, atau memakai mikrofon.
+Buka **Uji MultiTouch** di halaman awal, atau dari menu **•••** di beranda saat sesi berhenti. Aktifkan layanan aksesibilitas lalu tekan **Uji 5 jari independen** saat seluruh bidang biru terlihat. Tes ini mengirim contoh tetap dengan lima waktu mulai dan durasi berbeda. Bidang biru menggambar jejak dari MotionEvent Android, lalu membandingkan posisi awal, posisi akhir, waktu, dan jumlah kontak yang aktif bersamaan. Pengujian lokal tidak membuka sesi Skydive. Pilihan zoom dan rotasi di bawah bidang biru hanya untuk uji lokal.
 
-## Gunakan bersama Skydive
+## Cara kerja dan batas pengujian
 
-1. Login dengan ChatGPT, aktifkan layanan aksesibilitas dan mulai sesi lewat **Start**. Sesi suara mengirim gambar layar dan suara mikrofon ke OpenAI. Hindari data sensitif. Hentikan sesi melalui **Stop** atau notifikasi Joyride.
-2. Buka aplikasi target terlebih dahulu. Ketuk tombol mengambang **2 jari**. Pilih **Pakai 5 jari** untuk beralih. Tekan lama tombol saat menu tertutup untuk memindahkannya ke sisi lain.
-3. Pilih **Perbesar 2×**, **Perkecil ½×**, **Putar −45°**, **Putar +45°**, atau **2× dan +45°**. Lalu minta Skydive, “Klik sekali di tengah peta.” Klik kiri Skydive berikutnya menjadi pusat gestur. Ketukan tangan pada aplikasi target tetap diproses aplikasi tersebut.
-4. Untuk tarikan bebas, pilih **Seret cermin** (2) atau **Seret radial** (5). Minta Skydive mengeklik titik pusat sekali. Sesudah tombol menampilkan **Seret**, minta Skydive menyeret dari titik lain yang cukup jauh dari pusat. Contoh perintah “Seret dari sedikit di kanan pusat ke arah kanan bawah.” Satu titik mengikuti tarikan. Titik lain mengitari pusat dengan jarak sudut tetap.
-5. Tekan **×** untuk membatalkan pilihan. Pilihan berlaku sekali, habis setelah 30 detik, dan dihapus ketika jendela target berubah. **Sembunyikan** menyembunyikan tombol hingga sesi berikutnya.
+Saat memulai sesi, Joyride menyertakan petunjuk singkat untuk Skydive melalui saluran teks yang sudah ada. Perintah khusus dikirim dalam satu computer.text berawalan JR2- dan kode sesi. Joyride memisahkannya dari input teks biasa sebelum dikirim ke editor. Satu baris per jari dipisahkan dengan titik koma. Kolom pertama adalah waktu mulai dalam milidetik, diikuti durasi dan satu hingga delapan pasangan koordinat per seribu ukuran layar penuh. Satu titik berarti tahan, beberapa titik berarti seret. Durasi minimal 45 ms, setidaknya satu kontak dimulai pada 0 ms dan tidak boleh ada jeda tanpa kontak.
 
-Skydive tetap mengirim klik atau tarikan desktop. Lapisan lokal mengubah perintah itu menjadi dua atau lima lintasan Android dengan waktu mulai yang sama. Kelima titik bergerak terkoordinasi. Model tidak memilih lima tugas terpisah. Gestur di luar jendela atau terlalu dekat dengan tombol mengambang bisa ditolak. Sebagian aplikasi mengabaikan lebih dari dua jari, dan hasil zoom bisa berbeda dari rasio gerakan. Jangan menyentuh layar saat gestur otomatis sedang berlangsung.
+Joyride memvalidasi sesi, frame, jendela aktif, jumlah kontak, batas koordinat dan waktu sebelum mengirim satu GestureDescription. Rencana tidak dijalankan saat ada editor aktif atau keyboard, pada layar Joyride sendiri, dan di luar area aplikasi yang diizinkan. Gesture yang sudah dikirim ke Android bisa selesai meski sesi dihentikan. Aplikasi target bisa mengabaikan sebagian sentuhan.
+
+Ini konvensi eksperimental pada klien. Pengujian memakai respons Skydive simulasi melalui QuickJS dan dua aplikasi di emulator Android 13. Layanan Skydive asli bisa menolak instruksi awal atau memilih tindakan lain. Jika sesi suara tidak dimulai, coba **Tulis perintah**. Belum diuji dengan akun Skydive aktif di ponsel fisik.
 
 ## Build dan pengujian
 
@@ -29,7 +34,7 @@ node --test tests/*.test.mjs
 
 APK uji berada di `app/build/outputs/apk/debug/app-debug.apk` dengan ID `inc.fun.joyride.multitouch.debug`. APK debug ditujukan untuk pengujian pribadi. Instalasi asli Joyride tetap terpisah. Gunakan hanya satu layanan Joyride pada satu waktu.
 
-Uji instrumentasi MultiTouchTest memeriksa jumlah lintasan dan waktu mulai. Untuk uji input, jalankan kelas itu dengan argumen instrumentation `touchLab=true` pada emulator khusus dan aktifkan layanan build ini setelah proses pengujian berjalan. Test runner dapat memutus layanan saat memulai ulang proses. Pengujian tidak memerlukan kredensial.
+MultiTouchTest memeriksa lintasan lokal. AutoBridgeTest memakai APK pengujian sebagai aplikasi penerima terpisah. Jalankan kedua kelas dengan argumen instrumentation `touchLab=true` pada emulator khusus dan aktifkan layanan build ini setelah proses pengujian berjalan. Test runner dapat memutus layanan saat memulai ulang proses. Pengujian tidak memerlukan kredensial.
 
 ## Proyek asal
 

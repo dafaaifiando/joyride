@@ -23,6 +23,7 @@ class SkydiveForeground : android.app.Service() {
         val session = current.asStateFlow()
         val active get() = current.value
     }
+    internal val touchCode = java.util.UUID.randomUUID().toString().take(8)
     private val main = Handler(Looper.getMainLooper())
     private val timing by lazy { JSONObject(assets.open("skydive/timing.json").bufferedReader()
         .use { it.readText() }) }
@@ -169,6 +170,7 @@ class SkydiveForeground : android.app.Service() {
             when (method) {
                 "skydive_label" -> done(controls?.announce(p.getString("text")) == true)
                 "skydive_ink" -> done(controls?.draw(p, w, h) == true)
+                "skydive_multi" -> gesture!!.auto(p.getString("text"), touchCode, window, done)
                 "type_text" -> done(SkydiveEditor.apply(ax, window, p, p.getString("text")))
                 "press_key" -> done(when (p.getString("key").lowercase()) {
                     "back","esc","escape","browser_back","browserback","alt+left" ->

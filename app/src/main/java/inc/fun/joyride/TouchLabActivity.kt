@@ -19,9 +19,17 @@ import kotlin.math.*
 class TouchLabActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var pad: FrameLayout
+    private lateinit var trace: TouchTrace
     private lateinit var marks: FingerMarks
     private lateinit var access: TextView
     private var running = false
+    private var settled = false
+    private val ready = Runnable { settled = true }
+    private var independent = false
+    internal companion object {
+        const val EXAMPLE = "JR2-a501ce90 0 1600 135 450;100 1200 340 820 340 160;" +
+            "200 1150 530 180 740 180;300 900 480 750 590 510 710 780;400 550 890 320 850 700"
+    }
     private var observed = 0
     private var count = 2
     private var initialDistance = 1f
@@ -31,6 +39,7 @@ class TouchLabActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val page = LinearLayout(this).apply {
+            setPadding(dp(16), dp(12), dp(16), dp(18))
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xff10111a.toInt())
             setOnApplyWindowInsetsListener { v, insets ->
@@ -57,8 +66,9 @@ class TouchLabActivity : Activity() {
             filterTouchesWhenObscured = true
         }
         page.addView(textView("Uji MultiTouch", 25f))
-        page.addView(textView("Coba 2 atau 5 jari langsung di bidang biru, atau aktifkan Joyride MultiTouch Controls lalu pilih gerakan di bawah.", 15f))
+        page.addView(textView("Uji lokal tanpa akun. Lima titik mulai dan berhenti pada waktu berbeda. Garis di bawah berasal dari sentuhan yang diterima Android.", 15f))
         marks = FingerMarks(this)
+        trace = TouchTrace(this)
         pad = FrameLayout(this).apply {
             contentDescription = "Bidang pengujian sentuhan"
             background = GradientDrawable().apply {
@@ -66,6 +76,7 @@ class TouchLabActivity : Activity() {
                 cornerRadius = dp(22).toFloat()
             }
             addView(textView("＋", 34f), MATCH_PARENT, MATCH_PARENT)
+            addView(trace, MATCH_PARENT, MATCH_PARENT)
             addView(marks, MATCH_PARENT, MATCH_PARENT)
             setOnTouchListener { view, event ->
                 if (event.pointerCount >= 2 || running) view.parent.requestDisallowInterceptTouchEvent(true)
@@ -79,6 +90,14 @@ class TouchLabActivity : Activity() {
             minimumHeight = dp(56)
         }
         page.addView(status)
+        page.addView(button("Uji 5 jari independen") { runTest(null) }.apply {
+            (background as GradientDrawable).setColor(0xff215fbd.toInt())
+        }, MATCH_PARENT, WRAP_CONTENT)
+        access = button("Buka pengaturan aksesibilitas") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        page.addView(access, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+        page.addView(textView("Uji zoom dan rotasi", 15f).apply { setPadding(0, dp(18), 0, dp(6)) })
         val selector = LinearLayout(this)
         val choices = listOf(2, 5).map { n -> button("$n jari") {} }
         fun select(n: Int) {
@@ -89,6 +108,7 @@ class TouchLabActivity : Activity() {
                 choice.isSelected = active
                 (choice.background as GradientDrawable).setColor(if (active) 0xff215fbd.toInt() else 0xff273452.toInt())
             }
+            trace.clear()
             marks.show(null)
             status.text = "Siap menguji $n jari"
         }
@@ -99,6 +119,7 @@ class TouchLabActivity : Activity() {
             })
         }
         select(2)
+        status.text = "Siap menguji 5 jari independen"
         page.addView(selector)
         val modes = FingerMode.entries.filter { it != FingerMode.MIRROR }
         for (row in modes.chunked(2)) {
@@ -109,12 +130,17 @@ class TouchLabActivity : Activity() {
             }
             page.addView(buttons, MATCH_PARENT, WRAP_CONTENT)
         }
-        access = button("Buka pengaturan aksesibilitas") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        page.addView(access, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
         page.addView(button("Kembali ke Joyride") { finish() }.apply { background = null })
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(page) })
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!::pad.isInitialized) return
+        pad.removeCallbacks(ready)
+        settled = false
+        // Do not inject while Android is still translating the activity into view.
+        if (hasFocus) pad.postDelayed(ready, 750)
     }
 
     override fun onResume() {
@@ -123,6 +149,11 @@ class TouchLabActivity : Activity() {
     }
 
     private fun measureTouches(event: MotionEvent) {
+        trace.record(event)
+        if (running && independent) {
+            status.text = "Puncak · ${trace.peak} jari aktif"
+            return
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 marks.show(null)
@@ -155,14 +186,19 @@ class TouchLabActivity : Activity() {
         }
     }
 
-    private fun runTest(mode: FingerMode) {
+    private fun runTest(mode: FingerMode?) {
         if (running || !hasWindowFocus() || SkydiveForeground.active != null) return
+        if (!settled) {
+            status.text = "Tunggu hingga layar siap, lalu coba lagi."
+            return
+        }
         val service = SkydiveWindows.instance
         if (service == null) {
             status.text = "Aktifkan Joyride MultiTouch Controls"
             access.visibility = View.VISIBLE
             return
         }
+        access.visibility = View.GONE
         val bounds = Rect()
         if (display?.displayId != 0 || !pad.getGlobalVisibleRect(bounds) ||
             bounds.height() != pad.height || bounds.width() != pad.width) {
@@ -175,21 +211,34 @@ class TouchLabActivity : Activity() {
         val y = xy[1].toFloat()
         val gap = dp(20)
         val area = TouchArea(x + gap, y + gap, x + pad.width - gap, y + pad.height - gap)
-        val samples = area.preset(Tip(x + pad.width / 2f, y + pad.height / 2f), mode,
-            resources.displayMetrics.density, count) ?: return
-        if (count > GestureDescription.getMaxStrokeCount()) {
-            status.text = "Perangkat tidak mendukung $count lintasan"
+        independent = mode == null
+        val n = if (independent) 5 else count
+        if (n > GestureDescription.getMaxStrokeCount()) {
+            status.text = "Perangkat tidak mendukung $n lintasan"
             return
         }
+        val demo = if (mode == null) AutoTouch.parse(EXAMPLE, "a501ce90", area, area) else null
+        val gesture = if (mode != null) {
+            val samples = area.preset(Tip(x + pad.width / 2f, y + pad.height / 2f), mode,
+                resources.displayMetrics.density, count) ?: return
+            multiDescription(samples)
+        } else autoDescription(demo ?: return)
+        trace.clear()
+        marks.show(null)
         observed = 0
         running = true
         status.text = "Menguji…"
         fun finishTest(ok: Boolean) {
             running = false
+            if (demo != null) {
+                status.text = if (ok && trace.matches(demo, xy)) "Berhasil · 5 lintasan independen"
+                    else "Puncak ${trace.peak} jari · lintasan belum cocok"
+                return
+            }
             status.text = if (ok && observed == count) "Berhasil · $change" else "Terbaca $observed dari $count jari"
         }
         val accepted = runCatching {
-            service.dispatchGesture(multiDescription(samples), object : AccessibilityService.GestureResultCallback() {
+            service.dispatchGesture(gesture, object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription) {
                     pad.postDelayed({ finishTest(true) }, 100)
                 }

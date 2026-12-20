@@ -28,22 +28,6 @@ class FingerPlanTest {
             for (mode in FingerMode.entries) assertNull(area.preset(p, mode, 3f))
         }
     }
-    @Test fun mirroredStrokeAndOneShotState() {
-        val state = FingerSelection()
-        val pivot = Tip(240f, 700f)
-        assertFalse(state.centerAt(pivot))
-        state.select(FingerMode.MIRROR)
-        assertTrue(state.centerAt(pivot))
-        assertFalse(state.centerAt(Tip(120f, 235f)))
-        assertEquals(Tip(365f, 770f), Fingers.radial(state.pivot!!, Tip(115f, 630f)).b)
-        assertEquals(FingerMode.MIRROR, state.take())
-        assertNull(state.pivot)
-        assertNull(state.take())
-        state.select(FingerMode.COMBINED)
-        assertEquals(FingerMode.COMBINED, state.take())
-        assertNull(state.mode)
-    }
-
     @Test fun fiveStableContactsCoverPinchRotationAndRadialDrag() {
         val center = Tip(540f, 1200f)
         for (mode in FingerMode.entries.filter { it != FingerMode.MIRROR }) {

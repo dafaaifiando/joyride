@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private var widgetStart = false
     private var offerWidget = false
     private var pendingStart = false
+    private var pendingTask = ""
     private var popup: PopupMenu? = null
     private var dialog: AlertDialog? = null
 
@@ -89,6 +90,7 @@ class MainActivity : ComponentActivity() {
         awaitingLogin = state?.getBoolean("awaitingLogin") ?: signing
         accessStep = state?.getString("accessStep")?.let(AccessStep::valueOf) ?: AccessStep.INTRO
         pendingStart = state?.getBoolean("pendingStart") == true
+        pendingTask = state?.getString("pendingTask").orEmpty()
         controlsWait.deadline = state?.getLong("controlsDeadline") ?: 0L
         accessDenied = state?.getBoolean("accessDenied") == true
         widgetStart = state?.getBoolean("widgetStart") ?: isWidgetStart(intent)
@@ -112,6 +114,7 @@ class MainActivity : ComponentActivity() {
         out.putBoolean("accessDenied", accessDenied)
         out.putBoolean("widgetStart", widgetStart)
         out.putBoolean("pendingStart", pendingStart)
+        if (pendingStart) out.putString("pendingTask", pendingTask)
         out.putLong("controlsDeadline", controlsWait.deadline)
     }
 
@@ -132,8 +135,8 @@ class MainActivity : ComponentActivity() {
             Page.SIGN_IN -> SetupView(this, false, ::goBack, ::signIn) {}
             Page.ACCESS -> SetupView(this, true, ::goBack, ::enableAccess, ::skip)
             Page.HOME -> HomeView(this, {
-                if (live) SkydiveForeground.active?.end() else startVoice()
-            }, ::options) { browse(Uri.parse("https://discord.gg/qYBbGmwBhr")) }
+                if (live) SkydiveForeground.active?.end() else startSession()
+            }, ::options, ::typedTask)
         }
         if (screen is WelcomeView || next == Page.SIGN_IN) {
             (screen as LinearLayout).addView(TextView(this).apply {
@@ -376,7 +379,7 @@ class MainActivity : ComponentActivity() {
         val resumeStart = pendingStart
         pendingStart = false
         show(Page.HOME)
-        if (resumeStart) startVoice()
+        if (resumeStart) startSession(pendingTask)
     }
 
     private fun addWidget() {
@@ -461,17 +464,36 @@ class MainActivity : ComponentActivity() {
         options.show()
     }
 
-    private fun startVoice() {
+    private fun typedTask() {
+        if (live || pendingStart || signing || accessDenied) return
+        val entry = EditText(this).apply {
+            hint = "Misalnya, buka Maps lalu perbesar peta dengan dua jari"
+            minLines = 2
+            maxLines = 6
+            filters = arrayOf(android.text.InputFilter.LengthFilter(4000))
+            setPadding(dp(22), dp(16), dp(22), dp(16))
+        }
+        dialog = AlertDialog.Builder(this).setTitle("Perintah untuk Skydive")
+            .setMessage("Layar dan instruksi dikirim ke Skydive. Mikrofon tetap mati.")
+            .setView(entry)
+            .setPositiveButton("Mulai") { _, _ ->
+                entry.text.toString().trim().takeIf { it.isNotEmpty() }?.let { startSession(it) }
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun startSession(task: String = "") {
         if (page != Page.HOME || accessDenied || signing || live || pendingStart) return
         offerWidget = false
         message = ""
         if (!login.signedIn) return show(Page.SIGN_IN)
+        pendingTask = task
         pendingStart = true
         controlsWait.begin(SystemClock.uptimeMillis())
         refresh()
     }
 
     private fun requestVoicePermissions() {
+        if (pendingTask.isNotEmpty()) return share()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
         else share()
@@ -505,8 +527,9 @@ class MainActivity : ComponentActivity() {
         if (result == RESULT_OK && data != null && login.signedIn && !live) {
             if (!connected) message = getString(R.string.controls_timeout)
             else startForegroundService(Intent(this, SkydiveForeground::class.java)
-                .putExtra("projection", data).putExtra("task", ""))
+                .putExtra("projection", data).putExtra("task", pendingTask))
         }
+        pendingTask = ""
         refresh()
     }
 
@@ -527,7 +550,7 @@ class MainActivity : ComponentActivity() {
             widgetStart = false
             if (page == Page.HOME && !live && !pendingStart) {
                 dialog?.dismiss()
-                startVoice()
+                startSession()
             }
         }
     }

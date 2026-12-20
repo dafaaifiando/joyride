@@ -20,3 +20,17 @@ internal fun multiDescription(samples: List<Fingers>): GestureDescription {
     }
     return builder.build()
 }
+
+internal fun autoDescription(plan: AutoTouch): GestureDescription {
+    require(plan.tracks.size in 2..minOf(5, GestureDescription.getMaxStrokeCount()))
+    require(plan.duration <= GestureDescription.getMaxGestureDuration())
+    val builder = GestureDescription.Builder()
+    plan.tracks.forEach { track ->
+        val path = Path()
+        track.path.forEachIndexed { index, tip ->
+            if (index == 0) path.moveTo(tip.x, tip.y) else path.lineTo(tip.x, tip.y)
+        }
+        builder.addStroke(StrokeDescription(path, track.start, track.duration))
+    }
+    return builder.build()
+}

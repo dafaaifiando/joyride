@@ -11,8 +11,8 @@ android {
         applicationId = "inc.fun.joyride.multitouch"
         minSdk = 33
         targetSdk = 37
-        versionCode = 28
-        versionName = "0.1.27-mt1"
+        versionCode = 29
+        versionName = "0.1.27-mt2"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

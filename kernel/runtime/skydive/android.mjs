@@ -194,6 +194,14 @@ export async function openSkydive(app, call, signal, task, onFailure, retainDisp
     // Keep it out of the line-oriented local viewer's command parser.
     const op = phase && phase !== 'move' ? {cursor:origin} : typedText === undefined
       ? action(command, origin, frame, wheel) : {method:'type_text', params:{text:typedText}};
+    // Only an explicit, complete computer.text from a fresh foreground frame can carry a plan.
+    // Never paste reserved control messages, including malformed ones, into the target app.
+    if (foreground && typedText !== undefined && /JR2-/i.test(typedText)) {
+      if (!pictures.has(capture) || edit || modifiers.length || drag ||
+          !/^JR2-[0-9a-f]{8} /.test(typedText) || typedText.length > 1024)
+        throw new InvalidCommand('Invalid touch plan');
+      op.method = 'skydive_multi';
+    }
     if (phase) {
       op.method = 'drag';
       op.params = {...op.cursor, gesture_id:drag.gesture_id, phase};

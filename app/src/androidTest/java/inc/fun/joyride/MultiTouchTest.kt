@@ -1,10 +1,6 @@
 package inc.`fun`.joyride.skydive
 
 import android.os.SystemClock
-import android.view.WindowManager
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import org.json.JSONObject
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -54,6 +50,18 @@ class MultiTouchTest {
                     assertTrue(v.performClick())
                 }
             }
+            Thread.sleep(1200) // Let the activity transition settle before measuring screen coordinates.
+            click("Uji 5 jari independen")
+            val end = SystemClock.elapsedRealtime() + 15000
+            var observed = ""
+            do {
+                Thread.sleep(150)
+                scenario.onActivity { activity ->
+                    observed = activity.window.decorView.labels().joinToString(" / ") { it.text }
+                }
+            } while ("Berhasil · 5 lintasan independen" !in observed && SystemClock.elapsedRealtime() < end)
+            android.util.Log.i("TouchTest", observed)
+            assertTrue(observed, "Berhasil · 5 lintasan independen" in observed)
             for (n in listOf(2, 5)) {
                 click("$n jari")
                 for (mode in FingerMode.entries.filter { it != FingerMode.MIRROR }) {
@@ -70,56 +78,6 @@ class MultiTouchTest {
                     android.util.Log.i("TouchTest", "${mode.label} / $result")
                     assertTrue("${mode.label} / $result", result.contains("Berhasil · $n jari"))
                 }
-            }
-        }
-    }
-
-    @Test fun cursorOpensFloatingMenuAndWindowChangeClearsTheChoice() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("touchLab") == "true")
-        ActivityScenario.launch(TouchLabActivity::class.java).use { scenario ->
-            val deadline = SystemClock.elapsedRealtime() + 30000
-            var ready = false
-            do {
-                Thread.sleep(200)
-                scenario.onActivity { ready = it.hasWindowFocus() && SkydiveWindows.instance != null }
-            } while (!ready && SystemClock.elapsedRealtime() < deadline)
-            assertTrue(ready)
-            lateinit var overlays: SkydiveOverlays
-            lateinit var gestures: SkydiveGesture
-            scenario.onActivity {
-                val ax = SkydiveWindows.instance!!
-                val screen = ax.getSystemService(WindowManager::class.java)!!.maximumWindowMetrics.bounds
-                overlays = SkydiveOverlays(ax, 2000)
-                gestures = SkydiveGesture(ax, screen, overlays, 10000)
-                overlays.targetChanged(true)
-                overlays.connected(false)
-            }
-            try {
-                val done = CountDownLatch(1)
-                var delivered = false
-                Thread.sleep(600)
-                scenario.onActivity { activity ->
-                    val box = overlays.panel.bounds()
-                    assertFalse(box.isEmpty)
-                    val screen = activity.windowManager.maximumWindowMetrics.bounds
-                    val p = JSONObject().put("x", box.centerX()).put("y", box.centerY()).put("mouse_button", "left")
-                    gestures.apply("click", p, screen.width(), screen.height()) {
-                        delivered = it
-                        done.countDown()
-                    }
-                }
-                assertTrue(done.await(10, TimeUnit.SECONDS))
-                assertTrue(delivered)
-                Thread.sleep(600)
-                scenario.onActivity {
-                    assertTrue(overlays.panel.expanded)
-                    overlays.panel.selection.select(FingerMode.COMBINED)
-                    overlays.targetChanged(false)
-                    assertNull(overlays.panel.selection.mode)
-                    assertFalse(overlays.panel.expanded)
-                }
-            } finally {
-                scenario.onActivity { overlays.close() }
             }
         }
     }

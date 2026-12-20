@@ -52,24 +52,3 @@ internal data class TouchArea(val left: Float, val top: Float, val right: Float,
         return samples.takeIf { path -> path.all { it.points.all(::contains) } }
     }
 }
-
-/** Session-local selection. Only an explicit selection can change a click to a multi-touch gesture. */
-internal class FingerSelection {
-    var mode: FingerMode? = null
-        private set
-    var pivot: Tip? = null
-        private set
-
-    fun select(next: FingerMode?) {
-        mode = next
-        pivot = null
-    }
-
-    fun centerAt(point: Tip): Boolean {
-        if (mode != FingerMode.MIRROR || pivot != null) return false
-        pivot = point
-        return true
-    }
-
-    fun take(): FingerMode? = mode.also { select(null) }
-}

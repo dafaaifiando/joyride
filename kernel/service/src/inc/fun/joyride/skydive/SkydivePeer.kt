@@ -179,7 +179,8 @@ internal class SkydivePeer(private val owner: SkydiveForeground, private val tas
                 }
                 if (closed) return@launch
                 stage = "Answer"
-                calls.post("start", JSONObject().put("id", answer.id()).put("task", task).put("ink", ink))
+                calls.post("start", JSONObject().put("id", answer.id()).put("task", task).put("ink", ink)
+                    .put("touchCode", owner.touchCode))
                 Description().also { peer.setRemoteDescription(it,
                     SessionDescription(SessionDescription.Type.ANSWER, answer.sdp())) }.await()
             } catch (e: SkydiveSignaling.Status) {

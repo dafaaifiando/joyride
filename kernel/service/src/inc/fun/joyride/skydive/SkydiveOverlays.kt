@@ -9,7 +9,7 @@ import inc.`fun`.joyride.R
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** Only the separate, compact gesture palette accepts touches. */
+/** All annotations are pass-through. There is no gesture menu. */
 internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: Long) : AutoCloseable {
     private val wm = ax.getSystemService(WindowManager::class.java)!!
     private fun dp(v: Int) = (v * ax.resources.displayMetrics.density).roundToInt()
@@ -25,7 +25,6 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     private val ink = SkydiveInk(ax)
     private val pointer = SkydivePointer(ax)
     val marks = FingerMarks(ax)
-    val panel = FingerPanel(ax, marks)
     private val layer = FrameLayout(ax).apply {
         clipChildren = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -41,7 +40,6 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     }
 
     fun connected(voice: Boolean) {
-        panel.connect()
         if (voice) pointer.greet() else pointer.finishConnecting()
     }
 
@@ -65,7 +63,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
 
     fun targetChanged(available: Boolean) {
         ink.clear()
-        panel.target(available)
+        marks.show(null)
         pointer.targetChanged(available)
         banner.dismiss()
     }
@@ -104,7 +102,6 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     }
 
     override fun close() {
-        panel.close()
         targetChanged(false)
         if (layer.parent != null) wm.removeViewImmediate(layer)
     }

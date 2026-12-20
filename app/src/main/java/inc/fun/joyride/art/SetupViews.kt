@@ -440,7 +440,7 @@ private class AccessArt(context: Context) : View(context) {
     }
 }
 
-internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, discord: () -> Unit) :
+internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, typed: () -> Unit) :
     FrameLayout(context) {
     private val art = context.illustration(SkyView.Scene.HOME)
     private val control = FrameLayout(context)
@@ -499,12 +499,11 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPagePadding()
-            addView(context.label("Join our Discord", color = ink, weight = 600).apply {
-                setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.external, 0)
-                compoundDrawablePadding = context.dp(4)
+            addView(context.label("Tulis perintah", color = 0xff83bfff.toInt(), weight = 600).apply {
                 minimumHeight = context.dp(48)
-                setOnClickListener { discord() }
+                setOnClickListener { typed() }
             }, WRAP_CONTENT, WRAP_CONTENT)
+            addView(context.label("MultiTouch V2 · 2–5 jari otomatis", size = 14), WRAP_CONTENT, WRAP_CONTENT)
             addView(context.label(context.getText(R.string.home_credit), size = 14).apply {
                 // Match the bottom baseline of the standard setup captions.
                 setLastBaselineToBottomHeight(status.paint.fontMetricsInt.descent)
@@ -555,6 +554,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             control.visibility = VISIBLE
         }
         (art.getChildAt(0) as? SkyView)?.setLive(live)
+        footer.getChildAt(0).visibility = if (live || pending) GONE else VISIBLE
         button.text = if (live) "Stop" else "Start"
         button.contentDescription = context.getString(if (live) R.string.stop_session else R.string.start_voice)
         button.isEnabled = live || !pending
