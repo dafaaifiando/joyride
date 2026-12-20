@@ -135,6 +135,16 @@ class MainActivity : ComponentActivity() {
                 if (live) SkydiveForeground.active?.end() else startVoice()
             }, ::options) { browse(Uri.parse("https://discord.gg/qYBbGmwBhr")) }
         }
+        if (screen is WelcomeView || next == Page.SIGN_IN) {
+            (screen as LinearLayout).addView(TextView(this).apply {
+                text = "Uji MultiTouch"
+                textSize = 16f
+                setTextColor(0xff8fc6ff.toInt())
+                minimumHeight = dp(48)
+                gravity = Gravity.CENTER
+                setOnClickListener { startActivity(Intent(this@MainActivity, TouchLabActivity::class.java)) }
+            }, MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
         pages.addView(screen, MATCH_PARENT, MATCH_PARENT)
         if (intro != null) {
             // Cover the greeting in place. Joy stays at his final pose until the new page passes.
@@ -413,6 +423,10 @@ class MainActivity : ComponentActivity() {
             options.setOnDismissListener { popup = null }
             popup = options
             return options.show()
+        }
+        options.menu.add("Uji MultiTouch").setOnMenuItemClickListener {
+            startActivity(Intent(this, TouchLabActivity::class.java))
+            true
         }
         options.menu.add(R.string.add_widget).setOnMenuItemClickListener {
             addWidget()

@@ -9,7 +9,7 @@ import inc.`fun`.joyride.R
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** The cursor, ink and messages never intercept user touches. */
+/** Only the separate, compact gesture palette accepts touches. */
 internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: Long) : AutoCloseable {
     private val wm = ax.getSystemService(WindowManager::class.java)!!
     private fun dp(v: Int) = (v * ax.resources.displayMetrics.density).roundToInt()
@@ -24,11 +24,14 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     private val banner = SkydiveAnnouncement(ax, announcementMs)
     private val ink = SkydiveInk(ax)
     private val pointer = SkydivePointer(ax)
+    val marks = FingerMarks(ax)
+    val panel = FingerPanel(ax, marks)
     private val layer = FrameLayout(ax).apply {
         clipChildren = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addView(ink, MATCH_PARENT, MATCH_PARENT)
         addView(pointer, MATCH_PARENT, MATCH_PARENT)
+        addView(marks, MATCH_PARENT, MATCH_PARENT)
         addView(banner, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
             .apply { setMargins(dp(16), topInset + dp(8), dp(16), dp(48)) })
     }
@@ -38,6 +41,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     }
 
     fun connected(voice: Boolean) {
+        panel.connect()
         if (voice) pointer.greet() else pointer.finishConnecting()
     }
 
@@ -61,6 +65,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
 
     fun targetChanged(available: Boolean) {
         ink.clear()
+        panel.target(available)
         pointer.targetChanged(available)
         banner.dismiss()
     }
@@ -99,6 +104,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     }
 
     override fun close() {
+        panel.close()
         targetChanged(false)
         if (layer.parent != null) wm.removeViewImmediate(layer)
     }
